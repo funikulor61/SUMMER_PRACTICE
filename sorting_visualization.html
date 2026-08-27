@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Интерактивная визуализация 9 алгоритмов сортировки</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            margin: 0;
+            padding: 20px;
+        }
+        h2 { margin-bottom: 10px; color: #f5c2e7; }
+        .controls {
+            margin: 20px auto;
+            padding: 15px;
+            background: #313244;
+            border-radius: 8px;
+            display: inline-block;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        select, button, input {
+            padding: 8px 12px;
+            font-size: 14px;
+            border-radius: 4px;
+            border: none;
+            margin: 5px;
+            background: #45475a;
+            color: #cdd6f4;
+            cursor: pointer;
+        }
+        button:hover, select:hover { background: #585b70; }
+        button:disabled { background: #252535; color: #7f849c; cursor: not-allowed; }
+        .slider-container { display: inline-block; margin-left: 15px; vertical-align: middle; }
+        .slider-container label { font-size: 14px; }
+        .container {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            height: 350px;
+            max-width: 800px;
+            margin: 30px auto;
+            border-bottom: 3px solid #585b70;
+            padding-bottom: 5px;
+        }
+        .bar {
+            flex: 1;
+            margin: 0 1px;
+            background-color: #89b4fa;
+            border-top-left-radius: 2px;
+            border-top-right-radius: 2px;
+        }
+        .active { background-color: #f38ba8 !important; } 
+        .sorted { background-color: #a6e3a1 !important; }  
+        .special { background-color: #fab387 !important; } 
+    </style>
+</head>
+<body>
+
+    <h2>Визуализация 9 базовых сортировок</h2>
+    
+    <div class="controls">
+        <label for="algoSelect">Алгоритм:</label>
+        <select id="algoSelect">
+            <optgroup label="O(n²)">
+                <option value="bubble">Bubble Sort (Пузырьком)</option>
+                <option value="selection">Selection Sort (Выбором)</option>
+                <option value="insertion">Insertion Sort (Вставками)</option>
+            </optgroup>
+            <optgroup label="O(n log n)">
+                <option value="quick">Quick Sort (Быстрая)</option>
+                <option value="merge">Merge Sort (Слиянием)</option>
+                <option value="heap">Heap Sort (Пирамидальная)</option>
+            </optgroup>
+            <optgroup label="O(n)">
+                <option value="counting">Counting Sort (Подсчетом)</option>
+                <option value="radix">Radix Sort (Поразрядная)</option>
+                <option value="bucket">Bucket Sort (Блочная)</option>
+            </optgroup>
+        </select>
+
+        <button id="newArrayBtn" onclick="resetArray()">Новый массив</button>
+        <button id="startBtn" onclick="startSorting()" style="background: #a6e3a1; color: #11111b; font-weight: bold;">Старт</button>
+        
+        <div class="slider-container">
+            <label for="delaySlider">Задержка: <span id="delayVal">30</span> мс</label>
+            <input type="range" id="delaySlider" min="1" max="200" value="30" oninput="updateDelay(this.value)">
+        </div>
+    </div>
+
+    <div class="container" id="container"></div>
+
+    <script>
+        const container = document.getElementById('container');
+        const algoSelect = document.getElementById('algoSelect');
+        const startBtn = document.getElementById('startBtn');
+        const newArrayBtn = document.getElementById('newArrayBtn');
+        const delaySlider = document.getElementById('delaySlider');
+        const delayVal = document.getElementById('delayVal');
+
+        const size = 50; 
+        let array = [];
+        let delay = 30;
+        let isSorting = false;
+
+        function updateDelay(val) {
+            delay = val;
+            delayVal.innerText = val;
+        }
+
+        function resetArray() {
+            if (isSorting) return;
+            array = [];
+            container.innerHTML = '';
+            for (let i = 0; i < size; i++) {
+                array.push(Math.floor(Math.random() * 320) + 10);
+            }
+            draw();
+        }
+
+        function draw() {
+            container.innerHTML = '';
+            array.forEach(val => {
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                bar.style.height = `${val}px`;
+                container.appendChild(bar);
+            });
+        }
+
+        const sleep = () => new Promise(resolve => setTimeout(resolve, delay));
+
+        function setColors(indices, className) {
+            const bars = container.children;
+            indices.forEach(idx => {
+                if(bars[idx]) bars[idx].classList.add(className);
+            });
+        }
+
+        function clearColors(indices, className) {
+            const bars = container.children;
+            indices.forEach(idx => {
+                if(bars[idx]) bars[idx].classList.remove(className);
+            });
+        }
+
+        function updateBarHeight(idx, height) {
+            const bars = container.children;
+            if(bars[idx]) bars[idx].style.height = `${height}px`;
+        }
+
+        function toggleUI(disabled) {
+            isSorting = disabled;
+            startBtn.disabled = disabled;
+            newArrayBtn.disabled = disabled;
+            algoSelect.disabled = disabled;
+        }
+
+        async function startSorting() {
+            toggleUI(true);
+            const algo = algoSelect.value;
+
+            if (algo === 'bubble') await bubbleSort();
+            else if (algo === 'selection') await selectionSort();
+            else if (algo === 'insertion') await insertionSort();
+            else if (algo === 'quick') await quickSort(0, array.length - 1);
+            else if (algo === 'merge') await mergeSort(0, array.length - 1);
+            else if (algo === 'heap') await heapSort();
+            else if (algo === 'counting') await countingSort();
+            else if (algo === 'radix') await radixSort();
+            else if (algo === 'bucket') await bucketSort();
+
+            const bars = container.children;
+            for(let i=0; i<bars.length; i++) {
+                bars[i].className = 'bar sorted';
+                await new Promise(r => setTimeout(r, 5));
+            }
+            await new Promise(r => setTimeout(r, 500));
+            for(let i=0; i<bars.length; i++) bars[i].className = 'bar';
+
+            toggleUI(false);
+        }
+
+        // 1. Bubble Sort
+        async function bubbleSort() {
+            let n = array.length;
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n - i - 1; j++) {
+                    setColors([j, j+1], 'active');
+                    await sleep();
+                    if (array[j] > array[j + 1]) {
+                        let temp = array[j];
+                        array[j] = array[j + 1];
+                        array[j + 1] = temp;
+                        updateBarHeight(j, array[j]);
+                        updateBarHeight(j+1, array[j+1]);
+                    }
+                    clearColors([j, j+1], 'active');
+                }
+            }
+        }
+
+        // 2. Selection Sort
+        async function selectionSort() {
+            let n = array.length;
+            for (let i = 0; i < n; i++) {
+                let minIdx = i;
+                setColors([minIdx], 'special');
+                for (let j = i + 1; j < n; j++) {
+                    setColors([j], 'active');
+                    await sleep();
+                    if (array[j] < array[minIdx]) {
+                        clearColors([minIdx], 'special');
+                        minIdx = j;
+                        setColors([minIdx], 'special');
+                    }
+                    clearColors([j], 'active');
+                }
+                if (minIdx !== i) {
+                    let temp = array[i];
+                    array[i] = array[minIdx];
+                    array[minIdx] = temp;
+                    updateBarHeight(i, array[i]);
+                    updateBarHeight(minIdx, array[minIdx]);
+                }
+                clearColors([minIdx], 'special');
+            }
+        }
+
+        // 3. Insertion Sort
+        async function insertionSort() {
+            let n = array.length;
+            for (let i = 1; i < n; i++) {
+                let key = array[i];
+                let j = i - 1;
+                setColors([i], 'special');
+                await sleep();
+                while (j >= 0 && array[j] > key) {
+                    setColors([j], 'active');
+                    await sleep();
+                    array[j + 1] = array[j];
+                    updateBarHeight(j + 1, array[j + 1]);
+                    clearColors([j], 'active');
+                    j--;
+                }
+                array[j + 1] = key;
+                updateBarHeight(j + 1, key);
+                clearColors([i], 'special');
+            }
+        }
+
+        // 4. Quick Sort
+        async function quickSort(start, end) {
+            if (start >= end) return;
+            let index = await partition(start, end);
+            await quickSort(start, index - 1);
+            await quickSort(index + 1, end);
+        }
+        async function partition(start, end) {
+            let pivotValue = array[end];
+            let pivotIndex = start;
+            setColors([end], 'special');
+            for (let i = start; i < end; i++) {
+                setColors([i, pivotIndex], 'active');
+                await sleep();
+                if (array[i] < pivotValue) {
+                    let temp = array[i];
+                    array[i] = array[pivotIndex];
+                    array[pivotIndex] = temp;
+                    updateBarHeight(i, array[i]);
+                    updateBarHeight(pivotIndex, array[pivotIndex]);
+                    pivotIndex++;
+                }
+                clearColors([i, pivotIndex], 'active');
+            }
+            let temp = array[pivotIndex];
+            array[pivotIndex] = array[end];
+            array[end] = temp;
+            updateBarHeight(pivotIndex, array[pivotIndex]);
+            updateBarHeight(end, array[end]);
+            clearColors([end], 'special');
+            return pivotIndex;
+        }
+
+        // 5. Merge Sort
+        async function mergeSort(l, r) {
+            if (l >= r) return;
+            let m = Math.floor((l + r) / 2);
+            await mergeSort(l, m);
+            await mergeSort(m + 1, r);
+            await merge(l, m, r);
+        }
+        async function merge(l, m, r) {
+            let leftArr = array.slice(l, m + 1);
+            let rightArr = array.slice(m + 1, r + 1);
+            let i = 0, j = 0, k = l;
+            while (i < leftArr.length && j < rightArr.length) {
+                setColors([k], 'active');
+                await sleep();
+                if (leftArr[i] <= rightArr[j]) {
+                    array[k] = leftArr[i];
+                    i++;
+                } else {
+                    array[k] = rightArr[j];
+                    j++;
+                }
+                updateBarHeight(k, array[k]);
+                clearColors([k], 'active');
+                k++;
+            }
+            while (i < leftArr.length) {
+                setColors([k], 'active');
+                await sleep();
+                array[k] = leftArr[i];
+                updateBarHeight(k, array[k]);
+                clearColors([k], 'active');
+                i++; k++;
+            }
+            while (j < rightArr.length) {
+                setColors([k], 'active');
+                await sleep();
+                array[k] = rightArr[j];
+                updateBarHeight(k, array[k]);
+                clearColors([k], 'active');
+                j++; k++;
+            }
+        }
+
+        // 6. Heap Sort
+        async function heapSort() {
+            let n = array.length;
+            for (let i = Math.floor(n / 2) - 1; i >= 0; i--) {
+                await heapify(n, i);
+            }
+            for (let i = n - 1; i > 0; i--) {
+                setColors([0, i], 'special');
+                let temp = array[0];
+                array[0] = array[i];
+                array[i] = temp;
+                updateBarHeight(0, array[0]);
+                updateBarHeight(i, array[i]);
+                await sleep();
+                clearColors([0, i], 'special');
+                await heapify(i, 0);
+            }
+        }
+        async function heapify(n, i) {
+            let largest = i;
+            let l = 2 * i + 1;
+            let r = 2 * i + 2;
+            if (l < n && array[l] > array[largest]) largest = l;
+            if (r < n && array[r] > array[largest]) largest = r;
+            if (largest !== i) {
+                setColors([i, largest], 'active');
+                await sleep();
+                let swap = array[i];
+                array[i] = array[largest];
+                array[largest] = swap;
+                updateBarHeight(i, array[i]);
+                updateBarHeight(largest, array[largest]);
+                clearColors([i, largest], 'active');
+                await heapify(n, largest);
+            }
+        }
+
+        // 7. Counting Sort
+        async function countingSort() {
+            let max = Math.max(...array);
+            let count = new Array(max + 1).fill(0);
+            for (let i = 0; i < array.length; i++) {
+                setColors([i], 'active');
+                count[array[i]]++;
+                await sleep();
+                clearColors([i], 'active');
+            }
+            let idx = 0;
+            for (let i = 0; i <= max; i++) {
+                while (count[i] > 0) {
+                    setColors([idx], 'special');
+                    array[idx] = i;
+                    updateBarHeight(idx, i);
+                    await sleep();
+                    clearColors([idx], 'special');
+                    count[i]--;
+                    idx++;
+                }
+            }
+        }
+
+        // 8. Radix Sort
+        async function radixSort() {
+            let max = Math.max(...array);
+            for (let exp = 1; Math.floor(max / exp) > 0; exp *= 10) {
+                await countingSortForRadix(exp);
+            }
+        }
+        async function countingSortForRadix(exp) {
+            let output = new Array(array.length).fill(0);
+            let count = new Array(10).fill(0);
+            for (let i = 0; i < array.length; i++) {
+                let digit = Math.floor(array[i] / exp) % 10;
+                count[digit]++;
+                setColors([i], 'active');
+                await sleep();
+                clearColors([i], 'active');
+            }
+            for (let i = 1; i < 10; i++) count[i] += count[i - 1];
+            for (let i = array.length - 1; i >= 0; i--) {
+                let digit = Math.floor(array[i] / exp) % 10;
+                output[count[digit] - 1] = array[i];
+                count[digit]--;
+            }
+            for (let i = 0; i < array.length; i++) {
+                array[i] = output[i];
+                updateBarHeight(i, array[i]);
+                setColors([i], 'special');
+                await sleep();
+                clearColors([i], 'special');
+            }
+        }
+
+        // 9. Bucket Sort
+        async function bucketSort() {
+            let n = array.length;
+            let max = Math.max(...array);
+            let bucketCount = 10;
+            let buckets = Array.from({ length: bucketCount }, () => []);
+            
+            for (let i = 0; i < n; i++) {
+                setColors([i], 'active');
+                let bucketIndex = Math.floor((array[i] / (max + 1)) * bucketCount);
+                buckets[bucketIndex].push(array[i]);
+                await sleep();
+                clearColors([i], 'active');
+            }
+            
+            let idx = 0;
+            for (let b = 0; b < bucketCount; b++) {
+                let bucket = buckets[b];
+                for (let i = 1; i < bucket.length; i++) {
+                    let key = bucket[i];
+                    let j = i - 1;
+                    while (j >= 0 && bucket[j] > key) {
+                        bucket[j + 1] = bucket[j];
+                        j--;
+                    }
+                    bucket[j + 1] = key;
+                }
+                for (let i = 0; i < bucket.length; i++) {
+                    array[idx] = bucket[i];
+                    updateBarHeight(idx, array[idx]);
+                    setColors([idx], 'special');
+                    await sleep();
+                    clearColors([idx], 'special');
+                    idx++;
+                }
+            }
+        }
+
+        resetArray();
+    </script>
+</body>
+</html>
